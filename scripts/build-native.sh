@@ -11,6 +11,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUST_DIR="$ROOT/native-rust"
 cd "$RUST_DIR"
 
+# Keep local build paths (e.g. /Users/<name>/.cargo/...) out of the binaries.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"
+
 MAC_BIN_DIR="$ROOT/plugin/bin/darwin"
 WIN_BIN_DIR="$ROOT/plugin/bin/win32"
 mkdir -p "$MAC_BIN_DIR" "$WIN_BIN_DIR"
