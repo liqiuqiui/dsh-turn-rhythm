@@ -1,7 +1,7 @@
 {
   "name": "dsh-turn-rhythm",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "Drives DSH's turn-navigation ticks with the music this computer is playing.",
   "exports": {
@@ -16,7 +16,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
-    "icon.svg"
+    "icon.svg",
+    "bin"
   ],
   "dsh": {
     "bundle": {

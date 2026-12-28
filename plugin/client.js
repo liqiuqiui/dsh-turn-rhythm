@@ -35,25 +35,29 @@ window.__ModuleLoader__.load({
     /** Stop driving the marks when no frame arrived for this long. */
     const STALE_AFTER_MS = 1500
 
-    /** Length mapping: idle rest is DSH's own 0.6; playback sweeps 0.42 → 1.4. */
+    /**
+     * Length mapping. Level carries the syllable body (so sustained syllables
+     * stay lit and quiet syllables still move the bar), while the onset pulse
+     * only adds attack snap. Without level weight a syllable without a sharp
+     * transient gets dropped between pulses.
+     */
     const IDLE_SCALE = 0.6
     const IDLE_SCALE_ACTIVE = 1
-    const SCALE_BASE = 0.45
-    const SCALE_GAIN = 0.80
-    /** Onset pulse dominates the drive so a beat snaps to full length. */
-    const SCALE_PULSE_WEIGHT = 1.15
-    const SCALE_LEVEL_WEIGHT = 0.15
-    const SCALE_ACTIVE_BASE = 1
-    const SCALE_ACTIVE_GAIN = 0.25
-    /** 20px-wide mark inside a 28px frame: beyond 1.4 it would clip. */
+    const SCALE_BASE = 0.50
+    const SCALE_LEVEL_GAIN = 0.90
+    const SCALE_PULSE_GAIN = 0.35
+    const SCALE_ACTIVE_BASE = 1.0
+    const SCALE_ACTIVE_GAIN = 0.22
+    /** 20px-wide mark inside a 28px frame. */
     const SCALE_MAX = 1.25
-    /** Envelope coefficients per animation frame (≈60fps). */
-    const ATTACK = 0.65
+    /** Envelope coefficients per animation frame (≈60fps): dips in 60ms gaps. */
+    const ATTACK = 0.40
     const RELEASE = 0.28
-    /** Per-frame decay of the onset pulse; 0.86 ≈ 0.3s half-life. */
-    const PULSE_DECAY = 0.86
-    /** Per-frame decay of each tick's automatic gain peak. */
-    const AGC_DECAY = 0.9985
+    /** Onset pulse decay per frame (~100ms half-life). */
+    const PULSE_DECAY = 0.94
+    /** AGC ceiling leaves 20% headroom so quiet and loud syllables differ. */
+    const AGC_DECAY = 0.9995
+    const AGC_HEADROOM = 1.2
     /** Below this a band is treated as silence (no gain blow-up). */
     const AGC_FLOOR = 0.04
 
@@ -239,27 +243,25 @@ window.__ModuleLoader__.load({
             // quiet high band still uses the full length range.
             const peak = Math.max(level, (gain.get(turnIndex) ?? 0) * AGC_DECAY)
             gain.set(turnIndex, peak)
-            const target = peak < AGC_FLOOR ? 0 : Math.min(1, level / peak)
+            const target = peak < AGC_FLOOR ? 0 : Math.min(1, level / (peak * AGC_HEADROOM))
 
             const before = smooth.get(turnIndex) ?? 0
             const next = before + (target - before) * (target > before ? ATTACK : RELEASE)
             smooth.set(turnIndex, next)
 
-            // Per-tick spectral flux: this tick's own band slice drives its own
-            // onset pulse, so ticks rise at different times like an equalizer
-            // instead of all moving together.
+            // Per-tick spectral flux computed on the unsmoothed band levels so
+            // syllable attacks keep their transients.
             let flux = 0
             for (let band = low; band < high; band += 1) flux += deltaByBand[band]
             let baseline = fluxBaseline.get(turnIndex) ?? 0
-            baseline += (flux - baseline) * (flux > baseline ? 0.25 : 0.01)
+            baseline += (flux - baseline) * (flux > baseline ? 0.25 : 0.015)
             fluxBaseline.set(turnIndex, baseline)
             let tickPulse = (pulseByTurn.get(turnIndex) ?? 0) * PULSE_DECAY
-            if (flux > baseline * 1.2 + 0.05) tickPulse = 1
+            if (flux > baseline * 1.2 + 0.04) tickPulse = 1
             pulseByTurn.set(turnIndex, tickPulse)
 
-            const drive = Math.min(1, tickPulse * SCALE_PULSE_WEIGHT + next * SCALE_LEVEL_WEIGHT)
-            const scale = Math.min(SCALE_MAX, SCALE_BASE + SCALE_GAIN * drive)
-            const activeScale = Math.min(SCALE_MAX, SCALE_ACTIVE_BASE + SCALE_ACTIVE_GAIN * drive)
+            const scale = Math.min(SCALE_MAX, SCALE_BASE + SCALE_LEVEL_GAIN * next + SCALE_PULSE_GAIN * tickPulse)
+            const activeScale = Math.min(SCALE_MAX, SCALE_ACTIVE_BASE + SCALE_ACTIVE_GAIN * next)
             button.style.setProperty('--hr-scale', scale.toFixed(3))
             button.style.setProperty('--hr-scale-active', activeScale.toFixed(3))
           }
@@ -303,4 +305,5 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
 

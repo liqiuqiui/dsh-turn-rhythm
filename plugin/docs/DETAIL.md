@@ -29,12 +29,14 @@
 
 ## 排查
 
-打开 `http://127.0.0.1:53454/turn-rhythm/status` 可看到采集进程的状态、平台、以及最近一次错误码：
+采集程序已随插件预编译好（Mac 通用版 + Windows x64），安装时无需任何编译。打开 `http://127.0.0.1:<DSH端口>/turn-rhythm/status` 可看到采集进程状态、`info.engine`（应为 `rust`）以及最近一次错误码：
 
 | 错误码 | 含义 |
 |---|---|
-| `helper_missing` | 找不到对应平台的采集程序，需要先构建。 |
-| `tap_create_failed` | macOS 未授予系统音频录制权限。 |
+| `helper_missing` | 包内缺少对应平台的预编译程序（需重新打包 `plugin/bin`）。 |
+| `tap_open_failed` / `tap_create_failed` | 打开系统音频失败，或 macOS 未授予系统音频录制权限。 |
+| `capture_failed` | 采集过程中发生不可恢复的错误。 |
+| `device_invalidated` | 输出设备拔出/切换（插件会自动重启采集）。 |
 | `no_default_device` | Windows 没有可用的默认播放设备。 |
 | `unsupported_platform` | 当前平台没有采集实现（Linux 等）。 |
 

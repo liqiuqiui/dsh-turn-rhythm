@@ -10,13 +10,17 @@
 plugin/                 DSH bundle（宿主插件 + Web 客户端）
   index.js              宿主：拉起采集进程、解析 JSONL、SSE 推送
   client.js             客户端：驱动 DSH 自带的轮次导航刻度（原竖条）
+  bin/                  随包预编译的原生采集程序（安装时无需编译）
+    darwin/             macOS 通用版（arm64 + x86_64，已 ad-hoc 签名）
+    win32/              Windows x64（MSVC）
   cordis.patch.yml      插件行声明
   locale/{en,zh}.json   显示标题与描述
   docs/DETAIL.md        插件详情页
-native-macos/           macOS 采集助手（Swift + Core Audio Process Tap）
-native-windows/         Windows 采集助手（Go + WASAPI loopback）
-probe/                  调研阶段的验证程序，非交付物
+native-rust/            统一采集器源码（Rust + flexaudio + 共用 FFT/频段/包络）
+scripts/build-native.sh 一键编译双平台并写入 plugin/bin/
 ```
+
+采集器使用 `flexaudio` 的 `SystemLoopback`：macOS 底层是 Core Audio Process Tap，Windows 底层是 WASAPI loopback。FFT、频段划分与包络在同一套 Rust 代码里，两端不会跑偏。
 
 ## 数据流
 
@@ -39,34 +43,31 @@ probe/                  调研阶段的验证程序，非交付物
 | 频段数 | 32，对数分布 40Hz–16kHz |
 | 窗函数 | Hann |
 | 频段归一化 | `min(1, max(0, (rms*7.5)^0.58))` |
-| 包络 | 上升 0.55 / 下降 0.12 |
-| 峰值保持 | 26 帧后按 0.88 衰减 |
+| 频段平滑 | 采集端**不**做慢包络（直接输出 42ms 窗口原始能量，保留音节起音与间隙）；视觉平滑放在客户端 |
 | 输出帧率 | 30fps |
 
 ## 构建与安装
 
-macOS 助手：
+预编译二进制已随包放在 `plugin/bin/` 下，**普通用户安装插件时不需要编译**。
+
+作者更新采集代码后，在 Mac 上重新生成双平台二进制：
 
 ```sh
-cd native-macos
-CLANG_MODULE_CACHE_PATH=$PWD/.mc SWIFT_MODULE_CACHE_PATH=$PWD/.mc \
-  swiftc -O src/main.swift -o bin/turn-rhythm-tap
+# 依赖：rustup + cargo；交叉编译 Windows 用 cargo-xwin
+#   rustup target add x86_64-pc-windows-msvc && cargo install cargo-xwin
+./scripts/build-native.sh
 ```
 
-Windows 助手：
+该脚本会：编 macOS arm64 + x86_64 并用 `lipo` 合成通用二进制后 ad-hoc 重签名；用 `cargo xwin` 编出 Windows x64 `.exe`。产物直接写入 `plugin/bin/`。`package.json` 的 `files` 已包含 `bin`，`npm pack` / `npm publish` 会一并带上（约 2.7MB 压缩包）。
 
-```sh
-cd native-windows && ./build.sh
-```
-
-安装插件（DSH 内）：**插件 → 添加插件 → 选择本地目录** `plugin/`。
+安装插件（DSH 内）：**插件 → 添加插件 → 选择本地目录** `plugin/`，或发布到 npm 后填包名安装。
 
 ## 验证状态
 
 | 项 | 状态 |
 |---|---|
-| macOS 采集真实系统音频 | ✅ 已实测（440Hz 精确落在第 12 频段，峰值 0.77） |
-| 宿主 SSE 推送 | ✅ 已实测（73 帧/3 秒，元数据事件正常） |
+| macOS 统一 Rust 采集真实系统音频 | ✅ 已实测（DSH 内 `engine: rust`，静默 s=0 / 播放 440Hz 峰值 0.77） |
+| 宿主 SSE 推送 | ✅ 已实测（30fps，前端 client 已连上 `streams:1`） |
 | 客户端驱动原刻度 | ✅ 已实测（截图像素：静默 14px → 播放 22px → 停止回落 14px） |
 | Windows 运行时 | ⚠️ 未验证（开发机为 macOS）；交叉编译与 DSP 单测已通过 |
 
@@ -85,7 +86,7 @@ cd native-windows && ./build.sh
 - **Attack / release 包络**：上升 0.65、下降 0.28（每 60fps 帧），类似 Web Audio `AnalyserNode.smoothingTimeConstant` 的平滑思路。
 - **频段聚合**：一个刻度不再只取单个频段，而是取它对应的一段频段（按 `turnIndex / total` 切 32 段）的平均，避免 3 个刻度时后面两根几乎不动。
 
-长度映射：静默时还原 DSH 原样 0.6；播放时 `0.45 → 1.25`（9px→25px），drive = min(1, pulse×1.15 + 归一化电平×0.15)。CSS 过渡 30ms。
+长度映射：静默时还原 DSH 原样 0.6；播放时 `0.50 → 1.25`（10px→25px），`scale = 0.50 + 0.90×电平 + 0.35×脉冲`（上限 1.25）。电平主导保证每个音节的身体都被画出，脉冲只做起音强调；电平平滑 attack 0.40 / release 0.28（能在 60ms 音节间隙落下）。CSS 过渡 30ms。
 
 参考：
 - audioMotion-analyzer — https://github.com/hvianna/audioMotion-analyzer

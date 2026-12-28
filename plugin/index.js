@@ -8,18 +8,20 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const inject = ['webServer']
 
 const packageDir = dirname(fileURLToPath(import.meta.url))
 
-/** Resolves the helper binary for this platform. */
+/**
+ * Resolves the prebuilt helper binary shipped inside this package.
+ * `bin/darwin` holds a universal (arm64 + x86_64) build; `bin/win32` is x64.
+ */
 function helperPath(platform) {
-  const root = resolve(packageDir, '..')
-  if (platform === 'darwin') return join(root, 'native-macos', 'bin', 'turn-rhythm-tap')
-  if (platform === 'win32') return join(root, 'native-windows', 'bin', 'turn-rhythm-tap.exe')
+  if (platform === 'darwin') return join(packageDir, 'bin', 'darwin', 'turn-rhythm-tap')
+  if (platform === 'win32') return join(packageDir, 'bin', 'win32', 'turn-rhythm-tap.exe')
   return null
 }
 
@@ -30,6 +32,8 @@ function helperPath(platform) {
  */
 const FATAL_CODES = new Set([
   'tap_create_failed',
+  'tap_open_failed',
+  'capture_failed',
   'aggregate_failed',
   'initialize_failed',
   'no_default_device',
@@ -157,6 +161,7 @@ class FrameHub {
       this.ready = true
       this.error = null
       this.info = {
+        engine: frame.engine ?? 'native',
         sampleRate: frame.rate ?? null,
         channels: frame.channels ?? null,
         bands: frame.bands ?? 32,
