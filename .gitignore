@@ -1,0 +1,59 @@
+# macOS / Windows OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100/
+.Trashes/
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Go toolchain caches (local to the module)
+.gocache/
+.gopath/
+*.test
+*.out
+
+# Swift module cache
+.mc/
+.build/
+.swiftpm/
+*.dSYM/
+
+# Compiled audio helpers — rebuild with the commands in README.md
+native-macos/bin/
+native-windows/bin/
+*.exe
+
+# Logs
+*.log
+
+# Temporary files
+.tmp/
+*.tmp
+*.bak
+
+# Old icon candidates (design scratch, not part of the plugin)
+icon-candidates/
+
+# Verification screenshot (design scratch, not part of the plugin)
+verify-rail.png

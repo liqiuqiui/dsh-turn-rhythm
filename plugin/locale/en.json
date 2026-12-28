@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Turn Rhythm",
+    "description": "Drives the turn-navigation ticks with the music this computer is playing.",
+    "detail": "docs/DETAIL.md"
+  }
+}

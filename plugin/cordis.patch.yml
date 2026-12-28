@@ -1,0 +1,5 @@
+- insert:
+    - id: turn-rhythm
+      name: dsh-turn-rhythm
+      config:
+        enabled: true
